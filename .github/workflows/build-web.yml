@@ -25,7 +25,12 @@ jobs:
         with:
           renpy-version: '8.1.0'
           web: true
-
+          
+      - name: Diagnose definitions files
+        run: |
+          find project -type f \( -name 'definitions.rpy' -o -name 'definitions.rpyc' \) -print
+          grep -Rni --include='*.rpy' 'singleton' project || true
+          
       - name: Build Web Application
         timeout-minutes: 20
         env:
