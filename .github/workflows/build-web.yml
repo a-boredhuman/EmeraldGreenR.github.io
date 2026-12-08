@@ -15,11 +15,18 @@ jobs:
 
       - name: Unpack original game.zip and apply patches
         run: |
-          mkdir -p project/game
-          unzip -q game.zip -d project/game
-          rm -f project/game/effects.rpyc project/game/script-ch30.rpyc project/game/definitions.rpyc project/game/splash.rpyc
-          cp patches/*.rpy project/game/
+          rm -rf project
+          mkdir -p project
+          unzip -q game.zip -d project
 
+          rm -f \
+            project/game/effects.rpyc \
+            project/game/script-ch30.rpyc \
+            project/game/definitions.rpyc \
+            project/game/splash.rpyc
+
+          cp patches/*.rpy project/game/
+          
       - name: Setup Ren'Py 8.1.0 with Web support
         uses: remarkablegames/setup-renpy@v2
         with:
