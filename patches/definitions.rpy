@@ -2,6 +2,13 @@ default persistent.demo = False
 default persistent.steam = ("steamapps" in config.basedir.lower())
 define config.developer = False
 
+python early:
+    try:
+        import singleton
+        me = singleton.SingleInstance()
+    except (ImportError, ModuleNotFoundError):
+        me = None
+
 init python:
     config.keymap['game_menu'].remove('mouseup_3')
     config.keymap['hide_windows'].append('mouseup_3')
