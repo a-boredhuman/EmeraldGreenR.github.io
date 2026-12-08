@@ -27,8 +27,10 @@ jobs:
           web: true
 
       - name: Build Web Application
-        run: renpy-launcher web_build project --destination web-dist
-
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb
+          xvfb-run -a renpy-launcher web_build project --destination web-dist
       - name: Update root web files and push
         run: |
           rm -rf project
