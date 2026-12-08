@@ -27,10 +27,15 @@ jobs:
           web: true
 
       - name: Build Web Application
+        timeout-minutes: 20
+        env:
+          SDL_AUDIODRIVER: dummy
+          SDL_VIDEODRIVER: x11
         run: |
           sudo apt-get update
           sudo apt-get install -y xvfb
           xvfb-run -a renpy-launcher web_build project --destination web-dist
+          
       - name: Update root web files and push
         run: |
           rm -rf project
