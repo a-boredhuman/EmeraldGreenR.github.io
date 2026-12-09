@@ -51,11 +51,12 @@ jobs:
           
       - name: Update root web files and push
         run: |
-          rm -rf project
+          rm -rf project web-dist.zip
           cp -r web-dist/* .
           rm -rf web-dist
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@https://github.com"
           git add .
-          git commit -m "Build patched web version" || exit 0
+          git diff --cached --quiet && exit 0
+          git commit -m "Build patched web version"
           git push
