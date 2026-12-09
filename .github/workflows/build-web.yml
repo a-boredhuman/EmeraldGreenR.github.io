@@ -56,6 +56,7 @@ jobs:
           rm -rf web-dist
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@https://github.com"
+          git pull --rebase origin main
           git add .
           git diff --cached --quiet && exit 0
           git commit -m "Build patched web version"
