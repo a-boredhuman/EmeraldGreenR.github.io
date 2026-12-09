@@ -21,10 +21,10 @@ jobs:
           find project/game -type f -name 'definitions.rpyc' -delete
           cp patches/*.rpy project/game/
 
-                - name: Find scripts that shadow Ren'Py
+      - name: Find scripts that shadow Ren'Py
         run: |
           grep -Rni --include='*.rpy' -E '(^|[[:space:]])(renpy[[:space:]]*=|global[[:space:]].*renpy)' project/game patches || true
-          
+
       - name: Setup Ren'Py 8.1.0 with Web support
         uses: remarkablegames/setup-renpy@v2
         with:
