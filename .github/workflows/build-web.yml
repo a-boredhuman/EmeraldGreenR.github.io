@@ -55,19 +55,11 @@ jobs:
           sudo apt-get install -y xvfb
           xvfb-run -a renpy-launcher web_build project --destination web-dist
           
-      - name: Update root web files and push
-        run: |
-          rm -rf project web-dist.zip
-          git fetch origin main
-          git reset --hard origin/main
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: ./web-dist
 
-          cp -r web-dist/* .
-          rm -rf web-dist
-
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@https://github.com"
-
-          git add -A
-          git diff --cached --quiet && exit 0
-          git commit -m "Build patched web version"
-          git push origin main
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
