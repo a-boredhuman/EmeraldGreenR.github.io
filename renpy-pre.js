@@ -38,6 +38,9 @@ Module.preRun = Module.preRun || [ ];
     let statusTextDiv = document.getElementById("statusTextDiv");
     let statusProgress = document.getElementById("statusProgress");
 
+    // Presplash block
+    let presplash = document.getElementById('presplash');
+
     // The timeout before the status div hides itself.
     let statusTimeout = null;
 
@@ -131,6 +134,13 @@ Module.preRun = Module.preRun || [ ];
         s = s.replace('\n', '<br />', 'g');
 
         statusText += s;
+
+        let lines = statusText.split("<br />");
+        if (lines.length > 200) {
+            lines = lines.slice(lines.length - 200);
+            statusText = lines.join("<br />");
+        }
+
         statusTextDiv.innerHTML = statusText;
 
         showStatus();
@@ -188,9 +198,13 @@ Module.preRun = Module.preRun || [ ];
 
         cancelStatusTimeout();
         showStatus();
-        statusProgress.value = done;
-        statusProgress.max = total;
-        statusProgress.style.display = "block";
+
+        if (total) {
+            statusProgress.value = done;
+            statusProgress.max = total;
+            statusProgress.style.display = "block";
+        }
+
         startStatusTimeout();
 
     }
@@ -253,7 +267,7 @@ Module.preRun = Module.preRun || [ ];
     Module.canvas = canvas;
 
     window.presplashEnd = () => {
-        document.getElementById('presplash').remove();
+        presplash.remove();
         cancelStatusTimeout();
         hideStatus();
     };
@@ -347,17 +361,14 @@ Module.preRun = Module.preRun || [ ];
     async function loadGameZip() {
 
         try {
-            let response = await fetch('game.zip');
+            let response = await fetch(window.gameZipURL);
 
             if (!response.ok) {
                 reportError("Could not load game.zip: " + response.status + " " + response.statusText);
             }
 
-            try {
-                gameZipSize = parseInt(response.headers.get('Content-Length'), 10);
-            } catch (e) {
-                // Ignore.
-            }
+            gameZipSize = parseInt(response.headers.get('Content-Length'), 10);
+            if(Number.isNaN(gameZipSize)) gameZipSize = 0;
 
             let reader = await response.body.getReader();
 
@@ -781,6 +792,7 @@ Module.preRun = Module.preRun || [ ];
     function endInput() {
         inputDiv.classList.remove("visible");
         inputDiv.classList.add("hidden");
+        inputText.blur();
     }
 
     window.endInput = endInput;
@@ -791,6 +803,7 @@ Module.preRun = Module.preRun || [ ];
 
     let fetchId = 1;
     let fetchResult = { };
+    let fetchProgress = { };
 
     /**
      * Fetch a file from the server.
@@ -799,46 +812,80 @@ Module.preRun = Module.preRun || [ ];
      * @param url The URL to fetch.
      * @param inFile The file to send to the server. A string giving the file name, or null for no file.
      * @param outFile The file to write the response to. A string giving the file name, or null for no file.
+     * @param inContentType The content type of the file to send to the server. A string giving the content type. Ignored if inFile is null.
+     * @param headers A string containing a JSON object that contains the headers to send to the server.
      *
      * @return A string giving the result of the fetch. The first word is the status, which is one of "OK", "ERROR", or "PENDING", followed by the HTTP status code and status text.
      */
-    function fetchFile(method, url, inFile, outFile) {
+    function fetchFile(method, url, inFile, outFile, inContentType, headers) {
 
         let id = fetchId++;
         fetchResult[id] = "PENDING Fetch in progress.";
+        fetchProgress[id] = {
+            uploadLoaded: 0, uploadTotal: 0,
+            downloadLoaded: 0, downloadTotal: 0
+        };
 
-        async function fetchFileWork() {
-            try {
-
-                let content = ''
-
-                let options = { method: method };
-
-                if (inFile) {
-                    options.body = FS.readFile(inFile, { encoding: 'binary' });
-                }
-
-                let response = await fetch(url, options);
-
-                if (response.ok) {
-                    if (outFile) {
-                        let ab = await response.arrayBuffer();
-                        FS.writeFile(outFile, new Uint8Array(ab));
-                    }
-
-                    fetchResult[id] = "OK " + response.status + " " + response.statusText;
-                } else{
-                    fetchResult[id] = "ERROR " + response.status + " " + response.statusText;
-                }
-
-            } catch (err) {
-                fetchResult[id] = "ERROR " + err;
-                console.error(err);
-            }
-
+        // Ensure headers exists and is not a copy.
+        if (headers) {
+            headers = JSON.parse(headers)
+        } else {
+            headers = { };
         }
 
-        fetchFileWork();
+        headers = { ...headers };
+
+        if (inFile) {
+            headers["Content-Type"] = inContentType || 'application/octet-stream';
+        }
+
+        let xhr = new XMLHttpRequest();
+        xhr.open(method, url, true);
+        xhr.responseType = "arraybuffer";
+
+        for (let key in headers) {
+            xhr.setRequestHeader(key, headers[key]);
+        }
+
+        xhr.onload = function(e) {
+            if (xhr.status >= 200 && xhr.status < 300) {
+                if (outFile && xhr.response) {
+                    FS.writeFile(outFile, new Uint8Array(xhr.response));
+                }
+                fetchResult[id] = "OK " + xhr.status + " " + xhr.statusText;
+            } else {
+                fetchResult[id] = "ERROR " + xhr.status + " " + xhr.statusText;
+            }
+        };
+
+        xhr.onerror = function(e) {
+            fetchResult[id] = "ERROR " + xhr.status + " " + xhr.statusText;
+        };
+
+        xhr.onprogress = function(e) {
+            if (e.lengthComputable) {
+                fetchProgress[id].downloadLoaded = e.loaded;
+                fetchProgress[id].downloadTotal = e.total;
+            }
+        };
+
+        xhr.upload.onprogress = function(e) {
+            if (e.lengthComputable) {
+                fetchProgress[id].uploadLoaded = e.loaded;
+                fetchProgress[id].uploadTotal = e.total;
+            }
+        };
+
+        try {
+            if (inFile) {
+                xhr.send(FS.readFile(inFile, { encoding: 'binary' }));
+            } else {
+                xhr.send();
+            }
+        } catch (err) {
+            fetchResult[id] = "ERROR " + err;
+            console.error(err);
+        }
 
         return id;
     }
@@ -848,13 +895,89 @@ Module.preRun = Module.preRun || [ ];
 
         if (! result.startsWith("PENDING")) {
             delete fetchResult[id];
+            delete fetchProgress[id];
         }
 
         return result || "ERROR Fetch ID not found.";
     }
 
+    function fetchFileProgress() {
+        let keys = Object.keys(fetchProgress);
+        if (keys.length === 0) {
+            return 1.0;
+        }
+
+        let totalProgress = 0.0;
+
+        for (let id of keys) {
+            let p = fetchProgress[id];
+
+            let uploadProgress = 0.0;
+            if (p.uploadTotal > 0) {
+                uploadProgress = p.uploadLoaded / p.uploadTotal;
+            }
+
+            let downloadProgress = 0.0;
+            if (p.downloadTotal > 0) {
+                downloadProgress = p.downloadLoaded / p.downloadTotal;
+            }
+
+            if (p.uploadTotal > 0 && uploadProgress < 1.0) {
+                totalProgress += uploadProgress;
+            } else {
+                totalProgress += downloadProgress;
+            }
+        }
+
+        return totalProgress / keys.length;
+    }
+
     window.fetchFile = fetchFile;
     window.fetchFileResult = fetchFileResult;
+    window.fetchFileProgress = fetchFileProgress;
+
+    /**
+     * Fullscreen support.
+     */
+
+    let lastFullscreenTime = 0;
+
+    function isFullscreen() {
+        let now = +new Date();
+        return document.fullscreenElement ? 1 : 0;
+    }
+
+    window.isFullscreen = isFullscreen;
+
+    function setFullscreen(enable) {
+
+        let current = document.fullscreenElement !== null;
+
+        if (enable == current) {
+            return;
+        }
+
+        let now = +new Date();
+
+        if (lastFullscreenTime + 250 > +new Date()) {
+            return;
+        }
+
+        lastFullscreenTime = now;
+
+        setTimeout(function () {
+            if (enable) {
+                let e = document.getElementsByTagName("html")[0];
+                e.requestFullscreen().catch(function (error) {
+                    lastFullscreenTime = now + 15000;
+                });
+            } else {
+                document.exitFullscreen();
+            }
+        }, 0);
+    }
+
+    window.setFullscreen = setFullscreen;
 
     /***************************************************************************
      * "Hidden" developer functions.
@@ -883,5 +1006,24 @@ Module.preRun = Module.preRun || [ ];
     }
 
     window.loseContext = loseContext;
+
+
+    /***************************************************************************
+     * Overlay div handling.
+     **************************************************************************/
+
+    let overlayDiv = document.getElementById("overlayDiv");
+    for (let eventName of ["pointerdown", "pointerup", "pointermove"]) {
+        overlayDiv.addEventListener(eventName, function (e) {
+            canvas.dispatchEvent(new PointerEvent(e.type, e));
+            if (e.type == "pointerup") {
+                overlayDiv.remove();
+            }
+        });
+    }
+
+
+
+
 
 })();
