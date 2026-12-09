@@ -2,13 +2,6 @@ default persistent.demo = False
 default persistent.steam = ("steamapps" in config.basedir.lower())
 define config.developer = False
 
-python early:
-    try:
-        import singleton
-        me = singleton.SingleInstance()
-    except ImportError:
-        pass
-
 init python:
     config.keymap['game_menu'].remove('mouseup_3')
     config.keymap['hide_windows'].append('mouseup_3')
@@ -31,22 +24,34 @@ init python:
             renpy.unlink_save(savegame)
 
     def delete_character(name):
-    if name == "monika":
-        persistent.monika_deleted = True
-    try:
-        import os
-        os.remove(config.basedir + "/characters/" + name + ".chr")
-    except:
-        pass
+        if name == "monika":
+            persistent.monika_deleted = True
+        try:
+            import os
+            os.remove(config.basedir + "/characters/" + name + ".chr")
+        except:
+            pass
 
     def restore_all_characters():
-    persistent.monika_deleted = False
-    try:
-        for name in ["monika", "natsuki", "sayori", "yuri"]:
-            with open(config.basedir + "/characters/" + name + ".chr", "wb") as f:
-                f.write(renpy.file("characters/" + name + ".chr").read())
-    except:
-        pass
+        persistent.monika_deleted = False
+        try:
+            for name in ["monika", "natsuki", "sayori", "yuri"]:
+                with open(config.basedir + "/characters/" + name + ".chr", "wb") as f:
+                    f.write(renpy.file("characters/" + name + ".chr").read())
+        except:
+            pass
+
+    def restore_relevant_characters():
+        restore_all_characters()
+
+        if persistent.playthrough == 1 or persistent.playthrough == 2:
+            delete_character("sayori")
+        elif persistent.playthrough == 3:
+            delete_character("sayori")
+            delete_character("natsuki")
+            delete_character("yuri")
+        elif persistent.playthrough == 4:
+            delete_character("monika")
 
     def restore_relevant_characters():
         restore_all_characters()

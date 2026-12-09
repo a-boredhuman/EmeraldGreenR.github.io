@@ -126,21 +126,17 @@ init python:
     def slow_nodismiss(event, interact=True, **kwargs):
         if not persistent.monika_kill:
             if persistent.monika_deleted:
-    persistent.tried_skip = True
-    config.allow_skipping = False
-    _window_hide(None)
-    pause(2.0)
-    renpy.jump("ch30_end")
-            
+                persistent.tried_skip = True
+                config.allow_skipping = False
+                _window_hide(None)
+                pause(2.0)
+                renpy.jump("ch30_end")
+
             if config.skipping:
                 persistent.tried_skip = True
-                
                 config.skipping = False
-                
                 config.allow_skipping = False
-                
                 renpy.jump("ch30_noskip")
-                
                 return
 
 label ch30_noskip:
