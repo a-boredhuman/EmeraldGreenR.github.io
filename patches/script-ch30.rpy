@@ -4,16 +4,6 @@ default persistent.tried_skip = None
 default persistent.monika_kill = None
 default persistent.monika_deleted = False
 
-python:
-    import os
-    
-    # Construct the absolute path to monika.chr inside the characters folder
-    monika_path = os.path.join(config.basedir, "characters", "monika.chr")
-    
-    # Check if the file exists before attempting to remove it to prevent a crash
-    if os.path.exists(monika_path):
-        os.remove(monika_path)
-
 image mask_child:
     "images/cg/monika/child_2.png"
     xtile 2
@@ -1301,6 +1291,12 @@ label ch30_loop:
         $ config.allow_skipping = True
     else:
         $ config.allow_skipping = False
+
+    python:
+        import os
+        monika_path = os.path.join(config.basedir, "characters", "monika.chr")
+        if os.path.isfile(monika_path):
+            os.remove(monika_path)
 
     window hide(config.window_hide_transition)
 
