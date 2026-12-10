@@ -4,31 +4,15 @@ default persistent.tried_skip = None
 default persistent.monika_kill = None
 default persistent.monika_deleted = False
 
-screen browser_characters_button():
-    zorder 100
-    textbutton "Characters":
-        xpos 20
-        ypos 20
-        action Show("browser_characters_menu")
-
-screen browser_characters_menu():
-    modal True
-    zorder 101
-    frame:
-        xalign 0.5
-        yalign 0.5
-        padding (30, 30)
-        vbox:
-            spacing 15
-            text "characters/" size 24
-            if not persistent.monika_deleted:
-                textbutton "monika.chr  [Delete]":
-                    action [SetField(persistent, "monika_deleted", True), Hide("browser_characters_menu")]
-            else:
-                text "Folder is empty."
-            textbutton "Close":
-                action Hide("browser_characters_menu")
-
+python:
+    import os
+    
+    # Construct the absolute path to monika.chr inside the characters folder
+    monika_path = os.path.join(config.basedir, "characters", "monika.chr")
+    
+    # Check if the file exists before attempting to remove it to prevent a crash
+    if os.path.exists(monika_path):
+        os.remove(monika_path)
 
 image mask_child:
     "images/cg/monika/child_2.png"
